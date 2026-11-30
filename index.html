@@ -1072,7 +1072,7 @@ var V = {              /* 视图状态（不持久化） */
   zoneFilter:'all', sortMode:'priority', showDone:false,
   editingId:null, dragId:null, blockPickK:null,
   focusCat:null, focusStart:null, focusTimer:null,
-  adjustCat:null, budgetEdit:false, dayEdit:null, moodDate:null, editHabit:null,
+  adjustCat:null, budgetEdit:false, moodDate:null, editHabit:null,
   subDraft:[], subOpen:null,
   goalHist:-1,   /* -1=本周；>=0 表示正在查看 goalHistory 中第几周的存档 */
   goalExpand:null,  /* 展开了子事项的目标 id */
@@ -3006,17 +3006,6 @@ document.addEventListener('click', function(e){
       toast('每日预算已更新：工作 '+nb.work+'h / 校招 '+nb.campus+'h / 个人 '+nb.personal+'h');
       break;
     }
-    case 'dayEditToggle': {
-      var dds=el.getAttribute('data-d');
-      V.dayEdit=(V.dayEdit===dds)? null : dds;
-      openDayDetail(V.dayEdit||dds);
-      break;
-    }
-    case 'dayEditCancel': {
-      V.dayEdit=null;
-      openDayDetail(el.getAttribute('data-d'));
-      break;
-    }
     case 'dayEditCommit': {
       var dds2=el.getAttribute('data-d'), bad2=false, vals={};
       Object.keys(TT).forEach(function(k){
@@ -3027,7 +3016,6 @@ document.addEventListener('click', function(e){
       });
       if(bad2){ toast('请输入 0~24 之间的小时数'); break; }
       Object.keys(vals).forEach(function(k){ setManualUsageDate(dds2,k,vals[k]); });
-      V.dayEdit=null;
       save(); refreshAll(); openDayDetail(dds2);
       toast(fmtCN(dds2)+' 的时间记录已修正');
       break;
@@ -3376,10 +3364,11 @@ if(document.readyState==='complete' || document.readyState==='interactive'){
 .dd-block-h{font-size:10.5px;font-weight:700;color:var(--ink-3);letter-spacing:.1em;margin-bottom:6px}
 .dd-block .tcard{background:var(--bg)}
 .dd-empty{font-size:12px;color:var(--ink-3);padding:14px 0 4px;text-align:center}
-.dd-edit{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:10px 12px;border:1px dashed var(--line-2);border-radius:12px;margin:-6px 0 14px;font-size:12.5px}
-.dd-edit .dde-item{display:inline-flex;align-items:center;gap:4px;color:var(--ink-2)}
-.dd-edit .b-edit-input{width:48px;font-size:14px}
-.dd-edit .dde-note{flex-basis:100%;font-size:10.5px;color:var(--ink-3);line-height:1.5}
+.dd-focus.dd-editable{display:block}
+.dd-focus .dd-editrow{display:flex;align-items:center;gap:8px;margin-top:8px;flex-wrap:wrap}
+.dd-focus .dde-item{display:inline-flex;align-items:center;gap:4px;color:var(--ink-2);font-size:12px}
+.dd-focus .dd-editrow .b-edit-input{width:48px;font-size:14px}
+.dd-focus .dde-note{margin-top:6px;font-size:10.5px;color:var(--ink-3);line-height:1.5}
 .rv-chart{margin-top:20px;padding-top:16px;border-top:1px dashed var(--line-2)}
 .rv-chart-head{display:flex;align-items:center;gap:10px;margin-bottom:12px}
 .rv-chart-head b{font-size:13px}
@@ -3438,20 +3427,18 @@ function openDayDetail(ds){
   var focusLine = (tot>0
     ? ('当天专注 <b>'+fmtHM(tot/60)+'</b>　'+seg)
     : '这天没有专注记录');
-  html+='<div class="dd-focus"><span style="flex:1;min-width:0">'+focusLine+'</span>'+
-    '<button class="aj-btn" data-act="dayEditToggle" data-d="'+ds+'" title="修正这天的时间记录（比如忘按结束专注）">✎</button></div>';
-  if(V.dayEdit===ds){
-    html+='<div class="dd-edit">';
-    Object.keys(TT).forEach(function(k){
-      html+='<span class="dde-item">'+TT[k].label+
-        '<input class="b-edit-input" id="dj-'+k+'" type="number" step="0.25" min="0" max="24" value="'+dayUsage(ds,k).toFixed(2)+'">'+
-        '<span class="u">h</span></span>';
-    });
-    html+='<button class="aj-btn ok" data-act="dayEditCommit" data-d="'+ds+'" title="确定">✓</button>'+
-      '<button class="aj-btn" data-act="dayEditCancel" data-d="'+ds+'" title="取消">✕</button>'+
-      '<div class="dde-note">填这天的实际用时（0 表示没干），专注记录的误差会被覆盖。比如忘按结束记了 22h，改成 1.5 即可。</div>'+
-    '</div>';
-  }
+  html+='<div class="dd-focus dd-editable">'+
+    '<div class="dd-line">'+focusLine+'</div>'+
+    '<div class="dd-editrow">'+
+      Object.keys(TT).map(function(k){
+        return '<span class="dde-item">'+TT[k].label+
+          '<input class="b-edit-input" id="dj-'+k+'" type="number" step="0.25" min="0" max="24" value="'+dayUsage(ds,k).toFixed(2)+'">'+
+          '<span class="u">h</span></span>';
+      }).join('')+
+      '<button class="aj-btn ok" data-act="dayEditCommit" data-d="'+ds+'" title="保存修正">✓</button>'+
+    '</div>'+
+    '<div class="dde-note">直接填这天的实际用时（0 表示没干），专注记录的误差会被覆盖。比如忘按结束记了 22h，改成 1.5 再按 ✓。</div>'+
+  '</div>';
   /* 当天任务安排：上午/下午/晚上/未分时段 */
   var BDEF=[['morning','上午'],['afternoon','下午'],['evening','晚上']];
   var dayTasks=S.tasks.filter(function(t){ return t.deadline===ds; });
@@ -3475,16 +3462,12 @@ function openDayDetail(ds){
   }
   if(!shown) html+='<div class="dd-empty">这天没有安排任务</div>';
   $('dayDetailBody').innerHTML=html;
-  if(V.dayEdit===ds){
-    Object.keys(TT).forEach(function(k){
-      var iv=$('dj-'+k);
-      if(iv) iv.addEventListener('keydown', function(ev){
-        if(ev.key==='Enter'){ ev.preventDefault(); var b=document.querySelector('[data-act="dayEditCommit"]'); if(b) b.click(); }
-        if(ev.key==='Escape'){ ev.preventDefault(); V.dayEdit=null; openDayDetail(ds); }
-      });
+  Object.keys(TT).forEach(function(k){
+    var iv=$('dj-'+k);
+    if(iv) iv.addEventListener('keydown', function(ev){
+      if(ev.key==='Enter'){ ev.preventDefault(); var b=document.querySelector('[data-act="dayEditCommit"]'); if(b) b.click(); }
     });
-    var dfirst=$('dj-work'); if(dfirst){ dfirst.focus(); dfirst.select(); }
-  }
+  });
   $('dayMask').classList.add('open');
 }
 function closeDayDetail(){ $('dayMask').classList.remove('open'); }

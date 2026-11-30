@@ -1380,9 +1380,15 @@ function recommendToday(){
 function usageByTT(){
   var res={work:0,campus:0,personal:0}, t=today();
   /* 真实专注记录 */
-  if(S.tracks) S.tracks.forEach(function(tr){ if(tr.date===t && res[tr.cat]!==undefined) res[tr.cat]+=tr.minutes/60; });
+  var hasTrack={work:false,campus:false,personal:false};
+  if(S.tracks) S.tracks.forEach(function(tr){ if(tr.date===t && res[tr.cat]!==undefined){ res[tr.cat]+=tr.minutes/60; hasTrack[tr.cat]=true; } });
+  /* 手动修正过的分类：以修正后的值为准（真实记录 + 差额），不再叠加估算 */
+  if(S.manualUsage && S.manualUsage[t]){
+    Object.keys(res).forEach(function(k){
+      if(typeof S.manualUsage[t][k]==='number'){ res[k]=realTrackUsage(t,k)+S.manualUsage[t][k]; hasTrack[k]=true; }
+    });
+  }
   /* 今日未完成任务估算（仅当没有真实记录时补充提醒） */
-  var hasTrack={work:res.work>0,campus:res.campus>0,personal:res.personal>0};
   S.tasks.forEach(function(x){ if(x.deadline===t && x.status!=='done' && x.timeType && !hasTrack[x.timeType]) res[x.timeType]+= (Number(x.est)||0); });
   ['morning','afternoon','evening'].forEach(function(k){
     (S.blocks[k]||[]).forEach(function(e){ if(e.tt && res[e.tt]!==undefined && !hasTrack[e.tt]) res[e.tt]+= (Number(e.est)||0.5); });

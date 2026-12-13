@@ -589,34 +589,6 @@ textarea.finput{resize:vertical;min-height:64px}
     <!-- glance strip -->
     <div class="glance" id="glance"></div>
 
-    <!-- 00 Vision Board · 心愿版（每月一块板子，可贴照片 / 打字 / 涂鸦） -->
-    <section class="card sec">
-      <div class="sec-head">
-        <span class="sec-no">00</span>
-        <div>
-          <div class="sec-en">Vision Board</div>
-          <div class="sec-title">心愿版 · 每月一块板子，显化你想做的</div>
-        </div>
-        <div class="spacer"></div>
-        <div class="vb-nav">
-          <button class="btn btn-sm" id="vbPrevM" title="上个月">‹</button>
-          <span class="vb-label" id="vbLabel" title="回到本月">—</span>
-          <button class="btn btn-sm" id="vbNextM" title="下个月">›</button>
-        </div>
-      </div>
-      <div class="vb-toolbar">
-        <button class="btn btn-sm btn-ghost" id="vbAddText">＋ 文字</button>
-        <button class="btn btn-sm btn-ghost" id="vbAddImg">📷 上传照片</button>
-        <button class="btn btn-sm btn-ghost" id="vbPenBtn">✏️ 画笔</button>
-        <span class="vb-pen-colors" id="vbPenColors" style="display:none"></span>
-        <button class="btn btn-sm btn-ghost" id="vbUndo" title="撤销最后一笔">撤销一笔</button>
-        <button class="btn btn-sm btn-ghost" id="vbClear">清空画迹</button>
-        <input type="file" id="vbFile" accept="image/*" multiple style="display:none">
-      </div>
-      <div class="vb-canvas" id="vbCanvas" data-month=""></div>
-      <div class="vb-hint">拖动可移动位置 · 双击文字可直接编辑 · 点 × 删除 · 画笔模式下在板子上直接画</div>
-    </section>
-
     <!-- 01 Review · 复盘（周 / 月 / 年，历史数据随时回看） -->
     <section class="card sec">
       <div class="sec-head">
@@ -735,24 +707,27 @@ textarea.finput{resize:vertical;min-height:64px}
       <div id="heatMap"></div>
     </section>
 
-    <!-- Habit tracker -->
-    <section class="card sec">
-      <div class="panel-title">
-        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>
-        Habits · 一周打卡
-        <span class="spacer"></span>
-        <button class="panel-add" data-act="habitAdd" title="添加打卡事项">＋</button>
-      </div>
-      <div id="habitBoard"></div>
-    </section>
-
-    <!-- Mood log -->
-    <section class="card sec">
+    <!-- Vision Board · 心愿版（每月一块板子，可贴照片 / 打字 / 涂鸦） -->
+    <section class="card sec" id="vbSection">
       <div class="panel-title">
         <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M8 14s1.5 2 4 2 4-2 4-2"/><line x1="9" y1="9" x2="9.01" y2="9"/><line x1="15" y1="9" x2="15.01" y2="9"/></svg>
-        Mood · 心情记录
+        心愿版 · Vision
+        <span class="spacer"></span>
+        <button class="aj-btn" id="vbPrevM" title="上个月">‹</button>
+        <span class="vb-label" id="vbLabel" title="回到本月">—</span>
+        <button class="aj-btn" id="vbNextM" title="下个月">›</button>
       </div>
-      <div id="moodBoard"></div>
+      <div class="vb-toolbar">
+        <button class="btn btn-sm btn-ghost" id="vbAddText">＋ 文字</button>
+        <button class="btn btn-sm btn-ghost" id="vbAddImg">📷 照片</button>
+        <button class="btn btn-sm btn-ghost" id="vbPenBtn">✏️ 画笔</button>
+        <span class="vb-pen-colors" id="vbPenColors" style="display:none"></span>
+        <button class="btn btn-sm btn-ghost" id="vbUndo" title="撤销最后一笔">撤销</button>
+        <button class="btn btn-sm btn-ghost" id="vbClear">清空画迹</button>
+        <input type="file" id="vbFile" accept="image/*" multiple style="display:none">
+      </div>
+      <div class="vb-canvas" id="vbCanvas" data-month=""></div>
+      <div class="vb-hint">拖动摆放 · 双击文字可编辑 · × 删除 · 每月一块板子</div>
     </section>
   </aside>
 </div>
@@ -2019,6 +1994,7 @@ function bindRingDrag(){
 
 /* ---------- 一周习惯打卡 ---------- */
 function renderHabits(){
+  if(!$('habitBoard')) return;   /* 打卡卡片已从界面移除 */
   if(!S.habits) S.habits=[];
   if(!S.habitChecks) S.habitChecks={};
   var ws=weekStart(), t0=today();
@@ -2079,6 +2055,7 @@ function commitHabitEdit(id, val){
 /* ---------- 心情记录：热力图布局，点日期选心情 emoji ---------- */
 var MOODS=[['😊','开心'],['😢','伤心'],['😐','一般'],['😩','沮丧'],['🤩','兴奋']];
 function renderMoods(){
+  if(!$('moodBoard')) return;   /* 心情卡片已从界面移除 */
   if(!S.moods) S.moods={};
   var t0=today();
   var tiIdx=(new Date(t0+'T00:00:00')).getDay(); tiIdx=tiIdx===0?6:tiIdx-1;
@@ -2362,8 +2339,6 @@ function refreshAll(){
   renderToday();
   renderBoard();
   renderEnergy();
-  renderHabits();
-  renderMoods();
   renderReview();
   renderMemo();
 }
@@ -3393,7 +3368,7 @@ if(document.readyState==='complete' || document.readyState==='interactive'){
 <!-- ======================= 心愿版（Vision Board） ======================= -->
 <style>
 .vb-nav{display:flex;align-items:center;gap:6px}
-.vb-label{font-size:12.5px;font-weight:700;color:var(--ink);min-width:92px;text-align:center;cursor:pointer}
+.vb-label{font-size:12px;font-weight:700;color:var(--ink);min-width:64px;text-align:center;cursor:pointer;letter-spacing:0;text-transform:none}
 .vb-toolbar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:10px}
 .vb-pen-colors{display:inline-flex;gap:6px;align-items:center;padding:3px 10px;border-radius:99px;background:var(--bg-2)}
 .vb-sw{width:16px;height:16px;border-radius:50%;cursor:pointer;border:2px solid transparent;flex:none}

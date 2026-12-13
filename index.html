@@ -589,6 +589,34 @@ textarea.finput{resize:vertical;min-height:64px}
     <!-- glance strip -->
     <div class="glance" id="glance"></div>
 
+    <!-- 00 Vision Board · 心愿版（每月一块板子，可贴照片 / 打字 / 涂鸦） -->
+    <section class="card sec">
+      <div class="sec-head">
+        <span class="sec-no">00</span>
+        <div>
+          <div class="sec-en">Vision Board</div>
+          <div class="sec-title">心愿版 · 每月一块板子，显化你想做的</div>
+        </div>
+        <div class="spacer"></div>
+        <div class="vb-nav">
+          <button class="btn btn-sm" id="vbPrevM" title="上个月">‹</button>
+          <span class="vb-label" id="vbLabel" title="回到本月">—</span>
+          <button class="btn btn-sm" id="vbNextM" title="下个月">›</button>
+        </div>
+      </div>
+      <div class="vb-toolbar">
+        <button class="btn btn-sm btn-ghost" id="vbAddText">＋ 文字</button>
+        <button class="btn btn-sm btn-ghost" id="vbAddImg">📷 上传照片</button>
+        <button class="btn btn-sm btn-ghost" id="vbPenBtn">✏️ 画笔</button>
+        <span class="vb-pen-colors" id="vbPenColors" style="display:none"></span>
+        <button class="btn btn-sm btn-ghost" id="vbUndo" title="撤销最后一笔">撤销一笔</button>
+        <button class="btn btn-sm btn-ghost" id="vbClear">清空画迹</button>
+        <input type="file" id="vbFile" accept="image/*" multiple style="display:none">
+      </div>
+      <div class="vb-canvas" id="vbCanvas" data-month=""></div>
+      <div class="vb-hint">拖动可移动位置 · 双击文字可直接编辑 · 点 × 删除 · 画笔模式下在板子上直接画</div>
+    </section>
+
     <!-- 01 Review · 复盘（周 / 月 / 年，历史数据随时回看） -->
     <section class="card sec">
       <div class="sec-head">
@@ -1072,7 +1100,7 @@ var V = {              /* 视图状态（不持久化） */
   zoneFilter:'all', sortMode:'priority', showDone:false,
   editingId:null, dragId:null, blockPickK:null,
   focusCat:null, focusStart:null, focusTimer:null,
-  adjustCat:null, budgetEdit:false, moodDate:null, editHabit:null,
+  adjustCat:null, budgetEdit:false, visionMonth:null, moodDate:null, editHabit:null,
   subDraft:[], subOpen:null,
   goalHist:-1,   /* -1=本周；>=0 表示正在查看 goalHistory 中第几周的存档 */
   goalExpand:null,  /* 展开了子事项的目标 id */
@@ -1084,6 +1112,7 @@ var V = {              /* 视图状态（不持久化） */
 /* ---------- 数据层 ---------- */
 function defaultState(){
   return { tasks:[], goals:[], budgets:{work:5,campus:2,personal:3}, energy:{},
+           vision:{boards:{}},
            blocks:{morning:[],afternoon:[],evening:[]}, seeded:false,
            tracks:[], reviewNotes:{gain:'',improve:'',next:''},
            manualUsage:{}, memo:'', memos:[], dataVersion:8,
@@ -2328,6 +2357,7 @@ function memoInsertImages(files){
 }
 
 function refreshAll(){
+  renderVision();
   renderGlance();
   renderToday();
   renderBoard();
@@ -3358,6 +3388,251 @@ document.addEventListener('DOMContentLoaded', initBoard);
 if(document.readyState==='complete' || document.readyState==='interactive'){
   if(!S) initBoard();
 }
+</script>
+
+<!-- ======================= 心愿版（Vision Board） ======================= -->
+<style>
+.vb-nav{display:flex;align-items:center;gap:6px}
+.vb-label{font-size:12.5px;font-weight:700;color:var(--ink);min-width:92px;text-align:center;cursor:pointer}
+.vb-toolbar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:10px}
+.vb-pen-colors{display:inline-flex;gap:6px;align-items:center;padding:3px 10px;border-radius:99px;background:var(--bg-2)}
+.vb-sw{width:16px;height:16px;border-radius:50%;cursor:pointer;border:2px solid transparent;flex:none}
+.vb-sw.on{border-color:var(--ink)}
+.vb-canvas{position:relative;height:440px;border-radius:var(--r-sm);border:1.5px dashed var(--line-2);background:radial-gradient(var(--line) 1px, transparent 1px);background-size:16px 16px;overflow:hidden;touch-action:none}
+.vb-canvas.pen-on{cursor:crosshair;border-color:var(--ink-3)}
+.vb-empty{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;color:var(--ink-3);font-size:12.5px;gap:6px;pointer-events:none}
+.vb-empty b{font-size:13.5px;color:var(--ink-2)}
+.vb-item{position:absolute;cursor:grab;user-select:none}
+.vb-item:active{cursor:grabbing}
+.vb-item img{display:block;border-radius:10px;box-shadow:var(--shadow);pointer-events:none}
+.vb-item .vb-txt{white-space:pre-wrap;max-width:240px;line-height:1.45;font-weight:600;pointer-events:none;outline:none}
+.vb-item.editing .vb-txt{pointer-events:auto;background:rgba(255,255,255,.88);border-radius:6px;cursor:text;box-shadow:0 0 0 1.5px var(--green)}
+.vb-del{position:absolute;top:-9px;right:-9px;width:20px;height:20px;border-radius:50%;background:var(--ink);color:#FAF7F1;font-size:12px;line-height:1;display:none;align-items:center;justify-content:center;z-index:5;border:1.5px solid var(--card)}
+.vb-item:hover .vb-del{display:flex}
+.vb-draw{position:absolute;inset:0;pointer-events:none}
+.vb-canvas.pen-on .vb-draw{pointer-events:auto}
+.vb-hint{font-size:10.5px;color:var(--ink-3);margin-top:8px}
+</style>
+<script>
+/* ---------- 心愿版：按月一块板子，items=贴的照片/文字，strokes=画笔涂鸦 ---------- */
+function visionBoards(){
+  if(!S.vision) S.vision={boards:{}};
+  if(!S.vision.boards) S.vision.boards={};
+  return S.vision.boards;
+}
+function vbKeyOf(d){ return d.getFullYear()+'-'+pad2(d.getMonth()+1); }
+function vbBoard(){
+  var ks=visionBoards();
+  var key=V.visionMonth||vbKeyOf(new Date());
+  if(!ks[key]) ks[key]={items:[],strokes:[]};
+  if(!ks[key].items) ks[key].items=[];
+  if(!ks[key].strokes) ks[key].strokes=[];
+  return ks[key];
+}
+var VB_PEN_COLORS=['#3A362E','#C4633E','#8B7FB8','#4C6B45'];
+var VB_PEN={on:false,color:VB_PEN_COLORS[0]};
+
+function renderVision(force){
+  var wrap=$('vbCanvas'); if(!wrap) return;
+  var key=V.visionMonth||vbKeyOf(new Date());
+  if(!force && wrap.dataset.month===key) return;   /* 同月已渲染，跳过（避免打断编辑/涂鸦） */
+  wrap.dataset.month=key;
+  var d=parseD(key+'-01');
+  $('vbLabel').textContent=d.getFullYear()+'年'+(d.getMonth()+1)+'月';
+  var b=vbBoard();
+  var html=b.items.map(function(it,ix){
+    var pos='left:'+it.x+'px;top:'+it.y+'px;';
+    if(it.type==='image'){
+      return '<div class="vb-item" data-ix="'+ix+'" style="'+pos+'">'+
+        '<img src="'+it.src+'" style="width:'+it.w+'px">'+
+        '<button class="vb-del" data-ix="'+ix+'" title="删除">×</button></div>';
+    }
+    return '<div class="vb-item vb-text" data-ix="'+ix+'" style="'+pos+'">'+
+      '<div class="vb-txt" style="font-size:'+(it.fs||16)+'px;color:'+(it.color||'#3A362E')+'">'+esc(it.text)+'</div>'+
+      '<button class="vb-del" data-ix="'+ix+'" title="删除">×</button></div>';
+  }).join('');
+  if(!b.items.length) html+='<div class="vb-empty"><b>这个月的心愿，你想显化什么？</b><span>上传照片、写文字、随便画点什么都可以</span></div>';
+  html+='<canvas class="vb-draw" id="vbDraw"></canvas>';
+  wrap.innerHTML=html;
+  /* 画布尺寸 + 重绘画迹 */
+  var cv=$('vbDraw');
+  cv.width=wrap.clientWidth; cv.height=wrap.clientHeight;
+  vbRedrawStrokes();
+  /* 文字双击编辑 */
+  Array.prototype.forEach.call(wrap.querySelectorAll('.vb-text'), function(el){
+    var ix=+el.getAttribute('data-ix');
+    var txt=el.querySelector('.vb-txt');
+    txt.addEventListener('dblclick', function(){
+      el.classList.add('editing');
+      txt.contentEditable='true';
+      txt.focus();
+      document.getSelection().selectAllChildren(txt);
+    });
+    txt.addEventListener('blur', function(){
+      txt.contentEditable='false';
+      el.classList.remove('editing');
+      var b2=vbBoard(), it=b2.items[ix];
+      if(it){ var nv=txt.innerText.replace(/\n+$/,''); if(nv!==it.text){ it.text=nv; vbSave(); } }
+    });
+    txt.addEventListener('keydown', function(ev){
+      if(ev.key==='Escape'){ ev.preventDefault(); txt.blur(); }
+    });
+  });
+}
+function vbRedrawStrokes(){
+  var cv=$('vbDraw'); if(!cv) return;
+  var ctx=cv.getContext('2d');
+  ctx.clearRect(0,0,cv.width,cv.height);
+  var b=vbBoard();
+  b.strokes.forEach(function(st){
+    if(!st.pts||st.pts.length<2) return;
+    ctx.strokeStyle=st.color; ctx.lineWidth=3; ctx.lineCap='round'; ctx.lineJoin='round';
+    ctx.beginPath(); ctx.moveTo(st.pts[0][0],st.pts[0][1]);
+    for(var i=1;i<st.pts.length;i++) ctx.lineTo(st.pts[i][0],st.pts[i][1]);
+    ctx.stroke();
+  });
+}
+function vbSave(){
+  try{ save(); }catch(err){ toast('浏览器存储空间不够了，删掉几张照片再试'); }
+}
+/* 月份导航 */
+$('vbPrevM').addEventListener('click', function(){
+  var d=parseD((V.visionMonth||vbKeyOf(new Date()))+'-01'); d.setMonth(d.getMonth()-1);
+  V.visionMonth=vbKeyOf(d); renderVision(true);
+});
+$('vbNextM').addEventListener('click', function(){
+  var d=parseD((V.visionMonth||vbKeyOf(new Date()))+'-01'); d.setMonth(d.getMonth()+1);
+  V.visionMonth=vbKeyOf(d); renderVision(true);
+});
+$('vbLabel').addEventListener('click', function(){ V.visionMonth=null; renderVision(true); });
+/* 工具条 */
+$('vbAddText').addEventListener('click', function(){
+  var b=vbBoard(), wrap=$('vbCanvas');
+  b.items.push({type:'text', x:Math.round(wrap.clientWidth/2-90), y:Math.round(wrap.clientHeight/2-24),
+    text:'写下你的心愿…', fs:16, color:'#3A362E'});
+  vbSave(); renderVision(true);
+});
+$('vbAddImg').addEventListener('click', function(){ $('vbFile').click(); });
+$('vbFile').addEventListener('change', function(){
+  var files=Array.prototype.slice.call(this.files||[]);
+  this.value='';
+  files.forEach(function(f,i){ vbAddImage(f, i); });
+});
+function vbAddImage(file, idx){
+  var fr=new FileReader();
+  fr.onload=function(){
+    var img=new Image();
+    img.onload=function(){
+      /* 压缩到最长边 560px 的 JPEG，防止 localStorage 爆掉 */
+      var MAX=560, sc=Math.min(1, MAX/Math.max(img.width,img.height));
+      var c=document.createElement('canvas');
+      c.width=Math.max(1,Math.round(img.width*sc)); c.height=Math.max(1,Math.round(img.height*sc));
+      var cx=c.getContext('2d');
+      cx.fillStyle='#FFFFFF'; cx.fillRect(0,0,c.width,c.height);
+      cx.drawImage(img,0,0,c.width,c.height);
+      var src=c.toDataURL('image/jpeg',0.62);
+      var b=vbBoard(), wrap=$('vbCanvas');
+      var w=Math.min(c.width,240);
+      b.items.push({type:'image', src:src, w:w,
+        x:24+((b.items.length*28)%Math.max(60,wrap.clientWidth-280)), y:24+((b.items.length*22)%Math.max(60,wrap.clientHeight-180))});
+      vbSave();
+      renderVision(true);
+    };
+    img.src=fr.result;
+  };
+  fr.readAsDataURL(file);
+}
+/* 画笔开关 + 颜色 */
+$('vbPenBtn').addEventListener('click', function(){
+  VB_PEN.on=!VB_PEN.on;
+  $('vbCanvas').classList.toggle('pen-on', VB_PEN.on);
+  $('vbPenColors').style.display=VB_PEN.on?'inline-flex':'none';
+  this.classList.toggle('on', VB_PEN.on);
+});
+(function(){
+  var pc=$('vbPenColors');
+  pc.innerHTML=VB_PEN_COLORS.map(function(c,i){
+    return '<span class="vb-sw'+(i===0?' on':'')+'" data-c="'+c+'" style="background:'+c+'"></span>';
+  }).join('');
+  pc.addEventListener('click', function(e){
+    var sw=e.target.closest('.vb-sw'); if(!sw) return;
+    VB_PEN.color=sw.getAttribute('data-c');
+    Array.prototype.forEach.call(pc.children, function(x){ x.classList.toggle('on', x===sw); });
+  });
+})();
+$('vbUndo').addEventListener('click', function(){
+  var b=vbBoard();
+  if(!b.strokes.length){ toast('没有可撤销的画迹'); return; }
+  b.strokes.pop(); vbRedrawStrokes(); vbSave();
+});
+$('vbClear').addEventListener('click', function(){
+  var b=vbBoard();
+  if(!b.strokes.length) return;
+  b.strokes=[]; vbRedrawStrokes(); vbSave(); toast('画迹已清空');
+});
+/* 板子内交互：拖动贴片 / 删除 / 画笔 */
+(function(){
+  var wrap=$('vbCanvas');
+  /* 拖动 */
+  wrap.addEventListener('pointerdown', function(e){
+    if(VB_PEN.on) return;
+    if(e.target.closest('.vb-del')) return;
+    if(e.target.isContentEditable) return;
+    var el=e.target.closest('.vb-item'); if(!el) return;
+    e.preventDefault();
+    var ix=+el.getAttribute('data-ix'), b=vbBoard(), it=b.items[ix];
+    if(!it) return;
+    var ox=e.clientX-it.x, oy=e.clientY-it.y;
+    function mv(ev){
+      it.x=Math.round(Math.min(Math.max(0,ev.clientX-ox), Math.max(0,wrap.clientWidth-40)));
+      it.y=Math.round(Math.min(Math.max(0,ev.clientY-oy), Math.max(0,wrap.clientHeight-30)));
+      el.style.left=it.x+'px'; el.style.top=it.y+'px';
+    }
+    function up(){
+      document.removeEventListener('pointermove',mv);
+      document.removeEventListener('pointerup',up);
+      vbSave();
+    }
+    document.addEventListener('pointermove',mv);
+    document.addEventListener('pointerup',up);
+  });
+  /* 删除 */
+  wrap.addEventListener('click', function(e){
+    var del=e.target.closest('.vb-del'); if(!del) return;
+    var ix=+del.getAttribute('data-ix');
+    var b=vbBoard();
+    b.items.splice(ix,1);
+    vbSave(); renderVision(true);
+  });
+  /* 画笔 */
+  wrap.addEventListener('pointerdown', function(e){
+    if(!VB_PEN.on) return;
+    var cv=$('vbDraw'); if(!cv||e.target!==cv) return;
+    e.preventDefault();
+    cv.setPointerCapture(e.pointerId);
+    var r=cv.getBoundingClientRect();
+    var st={color:VB_PEN.color, pts:[[Math.round(e.clientX-r.left), Math.round(e.clientY-r.top)]]};
+    var ctx=cv.getContext('2d');
+    ctx.strokeStyle=st.color; ctx.lineWidth=3; ctx.lineCap='round'; ctx.lineJoin='round';
+    ctx.beginPath(); ctx.moveTo(st.pts[0][0],st.pts[0][1]);
+    function pm(ev){
+      var rr=cv.getBoundingClientRect();
+      var p=[Math.round(ev.clientX-rr.left), Math.round(ev.clientY-rr.top)];
+      st.pts.push(p);
+      ctx.lineTo(p[0],p[1]); ctx.stroke();
+    }
+    function pu(){
+      cv.removeEventListener('pointermove',pm);
+      cv.removeEventListener('pointerup',pu);
+      if(st.pts.length>=2){
+        var b=vbBoard(); b.strokes.push(st); vbSave();
+      }
+    }
+    cv.addEventListener('pointermove',pm);
+    cv.addEventListener('pointerup',pu);
+  });
+})();
+renderVision(true);
 </script>
 
 <!-- ======================= 当天安排弹窗（点热力图打开） ======================= -->

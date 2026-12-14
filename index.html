@@ -450,7 +450,8 @@ textarea.finput{resize:vertical;min-height:64px}
 .wcol-empty{font-size:10.5px;color:var(--ink-3);text-align:center;padding:10px 0}
 .dbzone{border:1px dashed var(--line-2);border-radius:9px;padding:5px 6px 6px;background:rgba(255,255,255,.35);transition:all .15s}
 .dbzone.dragover{border-color:var(--green);background:var(--green-bg)}
-.dbzone-h{display:flex;align-items:center;gap:4px;font-size:9px;font-weight:700;letter-spacing:.1em;color:var(--ink-3);margin-bottom:4px}
+.dbzone-h{display:flex;align-items:center;gap:4px;font-size:9px;font-weight:700;letter-spacing:.1em;color:var(--ink-3);margin-bottom:4px;flex-wrap:wrap}
+.rtag{display:inline-flex;align-items:center;gap:3px;padding:1px 7px;border-radius:99px;background:var(--bg-2);border:1px solid var(--line-2);font-size:9.5px;font-weight:600;letter-spacing:0;color:var(--ink-2);white-space:nowrap;flex:none}
 .dbzone-h .dbz-n{margin-left:auto;font-weight:700}
 .dbzone-b{display:flex;flex-direction:column;gap:5px;min-height:14px}
 .dbz-empty{font-size:9.5px;color:var(--ink-3);opacity:.7;padding:1px 0}
@@ -994,8 +995,15 @@ var ZONES = {
   life:    {label:'Life', en:'LIFE', color:'#8B857A', bg:'#F0EFEA', tt:'personal',
             types:['运动','兴趣','社交','休息','个人事务']}
 };
-var TT = {work:{label:'工作',color:'#8B7FB8'}, campus:{label:'校招',color:'#7A97AC'},
-          personal:{label:'个人',color:'#7C9B72'}};
+var TT = {work:{label:'工作',color:'#8B7FB8'}, campus:{label:'校招',color:'#7A97AC'}, personal:{label:'个人',color:'#7C9B72'}};
+/* 每日理想时间表（看板上/中/晚的小 tag 提醒；改这里即可全局更新） */
+var DEFAULT_ROUTINE = {
+  morning:  [{t:'9-12',  s:'Lock in 工作',      full:'工作时间 lock in'}],
+  afternoon:[{t:'14-16', s:'自媒体创作',        full:'自媒体创作时间', icon:'🎬'},
+             {t:'16-17', s:'运动',              full:'打球 / 健身 / 运动', icon:'🏀'},
+             {t:'17-18', s:'市场 / AI',         full:'学市场 skit（做 meta 广告）/ 探索 AI 工具或课程', icon:'📈'}],
+  evening:  [{t:'20-21', s:'英语 / 韩语',      full:'学英语 / 韩语（YT 课程 · 输入单词和表达 · 输出跟 AI 复述）', icon:'🗣️'}]
+};
 var PRIO = {
   P0:{label:'P0', cls:'chip-p0', color:'#C4633E'},
   P1:{label:'P1', cls:'chip-p1', color:'#B08A38'},
@@ -1087,6 +1095,7 @@ var V = {              /* 视图状态（不持久化） */
 /* ---------- 数据层 ---------- */
 function defaultState(){
   return { tasks:[], goals:[], budgets:{work:5,campus:2,personal:3}, energy:{},
+           routine: JSON.parse(JSON.stringify(DEFAULT_ROUTINE)),
            vision:{boards:{}},
            blocks:{morning:[],afternoon:[],evening:[]}, seeded:false,
            tracks:[], reviewNotes:{gain:'',improve:'',next:''},
@@ -1814,7 +1823,11 @@ function renderBoard(){
           '<svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button></div>';
       });
       zones+='<div class="dbzone" data-dropblock="'+k+'" data-dropday="'+ds+'" title="拖任务到这个时段">'+
-        '<div class="dbzone-h">'+b[1]+(zt.length?'<span class="dbz-n">'+zt.length+'</span>':'')+'</div>'+
+        '<div class="dbzone-h">'+b[1]+(zt.length?'<span class="dbz-n">'+zt.length+'</span>':'')+
+          (S.routine&&S.routine[k]||[]).map(function(r){
+            return '<span class="rtag" title="'+esc(r.t+' '+r.full)+'">'+(r.icon||'📌')+' '+esc(r.t+' '+r.s)+'</span>';
+          }).join('')+
+        '</div>'+
         '<div class="dbzone-b">'+(zh||'<div class="dbz-empty">拖到这里</div>')+'</div>'+
       '</div>';
     });
@@ -2668,6 +2681,8 @@ function normaliseState(){
   if(!S.github) S.github={repo:'',token:'',auto:false,lastSync:null};
   if(!S.budgets) S.budgets={work:4,campus:2,personal:4};
   if(!S.blocks) S.blocks={morning:[],afternoon:[],evening:[]};
+  if(!S.routine) S.routine=JSON.parse(JSON.stringify(DEFAULT_ROUTINE));
+  ['morning','afternoon','evening'].forEach(function(k){ if(!Array.isArray(S.routine[k])) S.routine[k]=[]; });
   if(!S.tracks) S.tracks=[];
   if(!S.manualUsage) S.manualUsage={};
   if(!S.energy) S.energy={};
@@ -3641,6 +3656,8 @@ renderVision(true);
 .dd-chip i{width:8px;height:8px;border-radius:50%;display:inline-block}
 .dd-block{margin-bottom:14px}
 .dd-block-h{font-size:10.5px;font-weight:700;color:var(--ink-3);letter-spacing:.1em;margin-bottom:6px}
+.dd-rt{display:flex;flex-wrap:wrap;gap:5px;margin-bottom:8px}
+.dd-rt .rtag{font-size:11px;padding:2px 9px}
 .dd-block .tcard{background:var(--bg)}
 .dd-empty{font-size:12px;color:var(--ink-3);padding:14px 0 4px;text-align:center}
 .dd-focus.dd-editable{display:block}
@@ -3727,7 +3744,11 @@ function openDayDetail(ds){
     var customs=(ds===today() && S.blocks && S.blocks[b[0]]) ? S.blocks[b[0]] : [];
     if(!zt.length && !customs.length) return;
     shown++;
+    var rtHtml=(S.routine&&S.routine[b[0]]||[]).map(function(r){
+      return '<span class="rtag" title="'+esc(r.t+' '+r.full)+'">'+(r.icon||'📌')+' '+esc(r.t+' '+r.s)+'</span>';
+    }).join('');
     html+='<div class="dd-block"><div class="dd-block-h">'+b[1]+'</div>'+
+      (rtHtml?'<div class="dd-rt">'+rtHtml+'</div>':'')+
       zt.map(wcolTaskHTML).join('')+
       customs.map(function(e){
         return '<div class="bentry"><span class="bt">'+esc(e.time||'--:--')+'</span><span class="bl">'+esc(e.label)+'</span></div>';

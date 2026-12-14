@@ -3434,11 +3434,12 @@ function renderVision(force){
   var cv=$('vbDraw');
   cv.width=wrap.clientWidth; cv.height=wrap.clientHeight;
   vbRedrawStrokes();
-  /* 文字双击编辑 */
+  /* 文字双击编辑（监听绑在贴片容器上——.vb-txt 平时 pointer-events:none，事件到不了它身上） */
   Array.prototype.forEach.call(wrap.querySelectorAll('.vb-text'), function(el){
     var ix=+el.getAttribute('data-ix');
     var txt=el.querySelector('.vb-txt');
-    txt.addEventListener('dblclick', function(){
+    el.addEventListener('dblclick', function(){
+      if(txt.isContentEditable) return;
       el.classList.add('editing');
       txt.contentEditable='true';
       txt.focus();
@@ -3579,6 +3580,27 @@ $('vbClear').addEventListener('click', function(){
     var b=vbBoard();
     b.items.splice(ix,1);
     vbSave(); renderVision(true);
+  });
+  /* 双击进入编辑的手动兜底：600ms 内两次点击同一文字贴 */
+  var vbLastTap={ix:-1,t:0};
+  wrap.addEventListener('click', function(e){
+    if(VB_PEN.on) return;
+    if(e.target.closest('.vb-del')) return;
+    if(e.target.isContentEditable) return;
+    var el=e.target.closest('.vb-text'); if(!el) return;
+    var ix=+el.getAttribute('data-ix'), now=Date.now();
+    if(vbLastTap.ix===ix && now-vbLastTap.t<600){
+      vbLastTap={ix:-1,t:0};
+      var txt=el.querySelector('.vb-txt');
+      if(txt && !txt.isContentEditable){
+        el.classList.add('editing');
+        txt.contentEditable='true';
+        txt.focus();
+        try{ document.getSelection().selectAllChildren(txt); }catch(err){}
+      }
+    }else{
+      vbLastTap={ix:ix,t:now};
+    }
   });
   /* 画笔 */
   wrap.addEventListener('pointerdown', function(e){

@@ -3381,6 +3381,7 @@ if(document.readyState==='complete' || document.readyState==='interactive'){
 .vb-item:active{cursor:grabbing}
 .vb-item img{display:block;border-radius:10px;box-shadow:var(--shadow);pointer-events:none}
 .vb-item .vb-txt{white-space:pre-wrap;max-width:240px;line-height:1.45;font-weight:600;pointer-events:none;outline:none}
+.vb-item.editing{user-select:text}
 .vb-item.editing .vb-txt{pointer-events:auto;background:rgba(255,255,255,.88);border-radius:6px;cursor:text;box-shadow:0 0 0 1.5px var(--green)}
 .vb-del{position:absolute;top:-9px;right:-9px;width:20px;height:20px;border-radius:50%;background:var(--ink);color:#FAF7F1;font-size:12px;line-height:1;display:none;align-items:center;justify-content:center;z-index:5;border:1.5px solid var(--card)}
 .vb-item:hover .vb-del{display:flex}
@@ -3554,9 +3555,9 @@ $('vbClear').addEventListener('click', function(){
     if(e.target.closest('.vb-del')) return;
     if(e.target.isContentEditable) return;
     var el=e.target.closest('.vb-item'); if(!el) return;
-    e.preventDefault();
     var ix=+el.getAttribute('data-ix'), b=vbBoard(), it=b.items[ix];
     if(!it) return;
+    if(it.type==='image') e.preventDefault();   /* 只对图片阻止原生拖拽；文字需要双击事件，不能 preventDefault */
     var ox=e.clientX-it.x, oy=e.clientY-it.y;
     function mv(ev){
       it.x=Math.round(Math.min(Math.max(0,ev.clientX-ox), Math.max(0,wrap.clientWidth-40)));

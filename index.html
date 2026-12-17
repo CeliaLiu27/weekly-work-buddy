@@ -1000,9 +1000,9 @@ var TT = {work:{label:'工作',color:'#8B7FB8'}, campus:{label:'爱好',color:'#
 var DEFAULT_ROUTINE = {
   morning:  [{t:'10-12', s:'自媒体创作',      full:'自媒体创作 + 看小视频', icon:'🎬'}],
   afternoon:[{t:'14-17', s:'Lock in 工作',    full:'工作时间 lock in', icon:'🔒'},
-             {t:'17-18', s:'运动',            full:'打球 / 健身 / 运动', icon:'🏀'},
-             {t:'20-21', s:'市场 / AI',       full:'学市场 skit（做 meta 广告）/ 探索 AI 工具或者课程', icon:'📈'}],
-  evening:  [{t:'21-22', s:'英语 / 韩语',     full:'学英语 / 韩语（yt 课程 · 输入单词和表达 · 输出跟 AI 复述）', icon:'🗣️'}]
+             {t:'17-18', s:'运动',            full:'打球 / 健身 / 运动', icon:'🏀'}],
+  evening:  [{t:'20-21', s:'市场 / AI',       full:'学市场 skit（做 meta 广告）/ 探索 AI 工具或者课程', icon:'📈'},
+             {t:'21-22', s:'英语 / 韩语',     full:'学英语 / 韩语（yt 课程 · 输入单词和表达 · 输出跟 AI 复述）', icon:'🗣️'}]
 };
 var PRIO = {
   P0:{label:'P0', cls:'chip-p0', color:'#C4633E'},
@@ -1099,7 +1099,7 @@ function defaultState(){
            vision:{boards:{}},
            blocks:{morning:[],afternoon:[],evening:[]}, seeded:false,
            tracks:[], reviewNotes:{gain:'',improve:'',next:''},
-           manualUsage:{}, memo:'', memos:[], dataVersion:9,
+           manualUsage:{}, memo:'', memos:[], dataVersion:10,
            goalHistory:[], goalWeek:'',   /* 每周目标存档：跨周时自动把当周目标+最终进度归档 */
            habits:[{id:'h_sleep',emoji:'😴',name:'睡觉'},{id:'h_fit',emoji:'💪',name:'健身'}],
            habitChecks:{}, moods:{} };
@@ -1212,6 +1212,12 @@ function load(){
         S.budgets = {work:3, campus:2, personal:3};
         S.routine = JSON.parse(JSON.stringify(DEFAULT_ROUTINE));
         S.dataVersion = 9;
+        save();
+      }
+      /* v10：「市场 / AI」tag 从下午挪到晚上（一次性） */
+      if((d.dataVersion||0) < 10){
+        S.routine = JSON.parse(JSON.stringify(DEFAULT_ROUTINE));
+        S.dataVersion = 10;
         save();
       }
       return;

@@ -2647,6 +2647,20 @@ function ghPush(silent){
     return p.json().catch(function(){return {};}).then(function(e){ throw new Error(e.message||('HTTP '+p.status)); });
   }).catch(function(err){ if(!silent) toast('推送失败：'+err.message); return false; });
 }
+/* 数据迁移（v9+）：ghPull 拉回旧备份后也要跑一遍，否则会被旧数据打回原形 */
+function runMigrations(){
+  if((S.dataVersion||0) < 9){
+    S.budgets = {work:3, campus:2, personal:3};
+    S.routine = JSON.parse(JSON.stringify(DEFAULT_ROUTINE));
+    S.dataVersion = 9;
+    save();
+  }
+  if((S.dataVersion||0) < 10){
+    S.routine = JSON.parse(JSON.stringify(DEFAULT_ROUTINE));
+    S.dataVersion = 10;
+    save();
+  }
+}
 function ghPull(silent){
   if(!ghOK()){ if(!silent) toast('先填写仓库和 Token'); return Promise.resolve(false); }
   GH_BUSY=true;
@@ -2660,6 +2674,7 @@ function ghPull(silent){
     if(!d || !Array.isArray(d.tasks)){ GH_BUSY=false; if(!silent) toast('远端文件内容不是看板备份'); return false; }
     if(!silent && !window.confirm('将用 GitHub 上的备份覆盖当前数据：'+d.tasks.length+' 条任务。确定继续？')){ GH_BUSY=false; return false; }
     S=d; normaliseState();
+    runMigrations();
     if(!S.github) S.github={repo:'',token:'',auto:false,lastSync:null};
     S.github.lastSync=ghNow();
     save(); refreshAll(); renderBackupPanel();
@@ -2680,8 +2695,15 @@ function maybeAutoPush(){
 function autoRestoreIfEmpty(){
   if(!ghOK()) return;
   var empty = !S.tasks.length && !S.tracks.length && !Object.keys(S.moods||{}).length;
-  /* 本地为空，或只剩示例数据 → 自动从 GitHub 拉回真实数据 */
-  if(!empty && !S.seeded) return;
+  /* 本地已有真实使用痕迹（专注记录 / 手动修正 / 心愿版内容）→ 绝不自动覆盖 */
+  var hasReal = S.tracks.length>0 || Object.keys(S.manualUsage||{}).length>0;
+  if(!hasReal && S.vision && S.vision.boards){
+    Object.keys(S.vision.boards).forEach(function(k){
+      var b=S.vision.boards[k];
+      if(b && b.items && b.items.length) hasReal=true;
+    });
+  }
+  if(!empty && hasReal) return;
   ghPull(true).then(function(ok){ if(ok) toast('已从 GitHub 自动恢复你的数据'); });
 }
 
